@@ -13,6 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="مخيم ١٣">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <script src="ui.js" defer></script>
+<script src="calls.js" defer></script>
 </head>
 <body>
 <div class="wrap">
@@ -22,11 +23,12 @@
   </header>
   <section class="hero compact"><div class="ic ic-img" aria-hidden="true"><img src="brand/icons/flashlight-dark.png" alt=""></div><div><h1 id="busTitle">—</h1><p id="supName"></p></div></section>
   <div id="netbar" class="netbar" hidden></div>
+  <div id="mkCalls" data-role="sup"></div>
   <main id="app"></main>
   <div id="cfm" aria-live="polite"></div>
 </div>
 <script>
-const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby3a_DmDLkdzW6WDqImAkNLaBCocpSFK_9xsUa0MuuhoXH3WWza2zaP0JUM9_pnZIVxHQ/exec';
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s//exec';
 const LOC_INTERVAL_MS = 45000; // C4: was 20 s. Every position update takes the shared write lock; 45 s keeps the leader map "fresh" (< 90 s, see ageClass in leader.html)
 
 /* ---------- session ---------- */
