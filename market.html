@@ -41,7 +41,7 @@ body.show .hdr,body.show .hero{display:none}body.show .wrap{max-width:none}body.
   <main id="app"><div class="card muted">جارٍ التحميل...</div></main>
 </div>
 <script>
-const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby3a_DmDLkdzW6WDqImAkNLaBCocpSFK_9xsUa0MuuhoXH3WWza2zaP0JUM9_pnZIVxHQ/exec';
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyHR90sceh37sZeGR9ekKiXmcDLYprCT2WhmyWKt4M4ZGjN0_wlsx3r2RR7AR6jYbnk/exec';
 const token = sessionStorage.getItem('mukhayyam_token');
 let perms = []; try { perms = JSON.parse(sessionStorage.getItem('mukhayyam_permissions') || '[]'); } catch (e) {}
 const can = k => perms.indexOf('*') !== -1 || perms.indexOf(k) !== -1;
