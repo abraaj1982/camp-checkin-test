@@ -21,7 +21,7 @@ window.mkWipeLocal = function () {
   try {
     for (var i = localStorage.length - 1; i >= 0; i--) {
       var k = localStorage.key(i);
-      if (k && ((k.indexOf('mk_sup_') === 0 && !/queue$/.test(k)) || k === 'mk_leader_cache_v2')) localStorage.removeItem(k);
+      if (k && ((k.indexOf('mk_sup_') === 0 && !/queue$/.test(k)) || k === 'mk_leader_cache_v2' || k === 'mk_tents_v1')) localStorage.removeItem(k);
     }
   } catch (e) { /* storage blocked: nothing to remove */ }
 };
@@ -29,7 +29,7 @@ window.mkWipeLocal = function () {
 // Version stamp: every page shows its own build and the server's (known after the last sign-in / hub open), so it is clear at a glance
 // that the NEW page and the NEW server are both live. If the server is older than the page, a warning says what to do.
 // PAGE_BUILD must equal BUILD in server/Code.gs (a test checks it): change both whenever either side changes.
-var PAGE_BUILD = '2026-12-27.7';
+var PAGE_BUILD = '2026-12-28.1';
 // Speed check: the last save shows «⏱ total (server)» in seconds under the page, so a slow step can be traced (phone/network vs server).
 window.mkTiming = function (totalMs, serverMs) { try { window.__mkT = (totalMs / 1000).toFixed(1) + 's' + (serverMs ? ' (server ' + (serverMs / 1000).toFixed(1) + 's)' : ''); var e = document.getElementById('mkBuild'); if (e) window.mkShowBuild(); } catch (e) {} };
 window.mkShowBuild = function () {
