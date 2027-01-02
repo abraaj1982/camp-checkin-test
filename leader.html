@@ -157,18 +157,30 @@ const CK = 'mk_leader_cache_v2';
 let alHidden = false, alBadAtHide = 0; try { alHidden = localStorage.getItem('mk_leader_alerts_hidden') === '1'; alBadAtHide = Number(localStorage.getItem('mk_leader_alerts_bad') || 0); } catch (e) {}
 function setAlHidden(v, bad) { alHidden = v; alBadAtHide = bad || 0; try { localStorage.setItem('mk_leader_alerts_hidden', v ? '1' : '0'); localStorage.setItem('mk_leader_alerts_bad', String(alBadAtHide)); } catch (e) {} }
 try { const c = JSON.parse(localStorage.getItem(CK) || 'null'); if (c && c.sum) { Object.assign(st, { sum: c.sum, live: c.live || [], cases: c.cases || [], extra: c.extra || null, camp: c.camp || null, stale: true, savedAt: c.at || 0 }); } } catch (e) {}
+// One request at a time: on a slow line a new one every 15 s on top of the unanswered ones only makes all of them slower. 30 s without an answer = ask again.
+const upd = { from: 0, why: '', n: 0 };
 async function poll() {
+  if (upd.from && Date.now() - upd.from < 30000) return;
+  const mine = ++upd.n; upd.from = Date.now(); updLine(); setTimeout(() => { if (upd.n === mine && upd.from) { upd.why = 'SLOW'; upd.from = 0; updLine(); if (!document.hidden && navigator.onLine) poll(); } }, 30500);
+  try { await pollOnce(mine); } finally { if (upd.n === mine) upd.from = 0; updLine(); }
+}
+function updText() { const en = st.lang === 'en', old = st.savedAt ? Date.now() - st.savedAt : 0; if (!st.stale && old < 40000 && !upd.why) return '';
+  if (!navigator.onLine) return en ? '📵 No internet on this phone.' : '📵 لا يوجد إنترنت في هذا الجوال.';
+  return upd.why ? (en ? '⚠️ The update did not arrive (' : '⚠️ لم يصل التحديث (') + (upd.why === 'SLOW' ? (en ? 'slow connection' : 'الاتصال بطيء') : upd.why) + (en ? '). Trying again…' : ')، وأعيد المحاولة الآن…') : en ? '⏳ Updating now…' : '⏳ جارٍ التحديث الآن…'; }
+function updLine() { const e = $('updLine'); if (e) { const t = updText(); e.textContent = t; e.style.display = t ? '' : 'none'; } }
+setInterval(updLine, 2000);
+async function pollOnce(mine) {
   try {
     const r = await api('leaderAll');                      // ONE request for the whole screen
     if (r && r.code && AUTH_ERR.test(r.code)) { if (window.mkWipeLocal) mkWipeLocal(); sessionStorage.clear(); location.href = 'login.html'; return; }
     if (r && r.success) {
       if (r.summary) st.sum = r.summary; if (r.buses) st.live = r.buses; if (r.cases) st.cases = r.cases;
       st.extra = r.extra || null; st.camp = r.camp || null; st.canSetCamp = !!r.canSetCamp; st.canMarkArrived = !!r.canMarkArrived; st.health = r.health || null;
-      st.err = ''; st.stale = false; st.savedAt = Date.now(); bdFeed(); arrivalBell();
+      upd.why = ''; st.err = ''; st.stale = false; st.savedAt = Date.now(); bdFeed(); arrivalBell();
       try { localStorage.setItem(CK, JSON.stringify({ sum: st.sum, live: st.live, cases: st.cases, extra: st.extra, camp: st.camp, at: Date.now() })); } catch (e) {}
       ding();
-    } else st.err = L_().err + (r && (r.code || r.error) ? ' (' + String(r.code || r.error).slice(0, 40) + ')' : '');
-  } catch (e) { st.err = st.sum ? '' : L_().err + ' (' + (e && e.name ? e.name : 'net') + ')'; }
+    } else { upd.why = String((r && (r.code || r.error)) || 'NO_ANSWER').slice(0, 40); st.err = L_().err + (r && (r.code || r.error) ? ' (' + String(r.code || r.error).slice(0, 40) + ')' : ''); }
+  } catch (e) { if (upd.n !== mine) return; upd.why = e && e.name === 'AbortError' ? 'SLOW' : String((e && e.name) || 'NET'); st.err = st.sum ? '' : L_().err + ' (' + (e && e.name ? e.name : 'net') + ')'; }
   render();
   rosLoad();
 }
@@ -726,7 +738,7 @@ function render() {
   // The screen is gathered in coloured boxes (the same colours as the home screen): follow-up first, then students, buses, health, programme.
   const grp = (colour, ar, en, parts) => { const h = parts.join(''); return h.trim() ? `<div class="tgrp" style="--g:${colour}"><h3>${st.lang === 'en' ? en : ar}</h3>${h}</div>` : ''; };
   const alertsCard = `<section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 class="h2" style="margin:0">${alHidden && nAlerts ? `<span style="color:var(--${nBad ? 'bad' : 'warn'})">●</span> ${x.alCount(nAlerts)}` : x.alerts}</h2>${nAlerts ? `<button class="mini" id="alBtn">${alHidden ? x.alShow : x.alHide}</button>` : ''}</div>${alHidden && nAlerts ? '' : `<div style="margin-top:8px">${alertsHtml}</div>`}</section>`;
-  $('app').innerHTML = `${healthBar()}${arrivedBanner()}${st.stale ? `<div class="muted" style="font-size:12.5px;text-align:center;margin:0 0 8px">${esc(l.stale(st.savedAt ? new Date(st.savedAt).toLocaleString(st.lang === 'en' ? 'en-GB' : 'ar-u-nu-latn', Object.assign({ timeZone: 'Asia/Muscat', hour: '2-digit', minute: '2-digit', hour12: false }, Date.now() - st.savedAt > 43200000 ? { day: 'numeric', month: 'long' } : {})) : ''))}</div>` : ''}${st.err ? `<div class="banner bad">${esc(st.err)}</div>` : ''}${st.msg ? `<div class="banner ok">${esc(st.msg)}</div>` : ''}
+  $('app').innerHTML = `<div id="updLine" role="status" style="text-align:center;font-weight:800;padding:10px;margin:0 0 10px;border-radius:12px;background:#EBBA4E;color:#2B1D14;${updText() ? '' : 'display:none'}">${esc(updText())}</div>${healthBar()}${arrivedBanner()}${st.stale ? `<div class="muted" style="font-size:12.5px;text-align:center;margin:0 0 8px">${esc(l.stale(st.savedAt ? new Date(st.savedAt).toLocaleString(st.lang === 'en' ? 'en-GB' : 'ar-u-nu-latn', Object.assign({ timeZone: 'Asia/Muscat', hour: '2-digit', minute: '2-digit', hour12: false }, Date.now() - st.savedAt > 43200000 ? { day: 'numeric', month: 'long' } : {})) : ''))}</div>` : ''}${st.err ? `<div class="banner bad">${esc(st.err)}</div>` : ''}${st.msg ? `<div class="banner ok">${esc(st.msg)}</div>` : ''}
   <div class="toolsbar"><button class="mini" id="soundBtn">${soundOn ? l.sound : l.soundOff}</button>${st.extra ? `<button class="mini" id="absentBtn">${l.printAbsent}</button>` : ''}<button class="mini" id="reportBtn">${l.printReport}</button>${ex.gone && ex.added ? `<button class="mini" id="rosterBtn" ${rosWait() ? 'disabled' : ''}>${rosWait() ? l.wait : l.printRoster}</button>` : ''}</div>
   ${donutHtml(s, g.dir !== 'out' && !noShow && g.done ? l.atCampRoad : '')}${boardCard()}${tripCard(outNow(ex).trip)}
   ${grp('190,108,62', 'المتابعة', 'Follow-up', [alertsCard, `<div class="kpis">${stageTile}${kpi(l.wdWait, st.extra ? waiting : '…', l.wdWaitNote, waiting ? 'warn' : '')}${kpi(l.arrivedBuses, arrived + ' / ' + buses.length, '', arrived === buses.length && buses.length ? 'ok' : '')}</div>`, groupsHtml(ex), `<section class="card"><h2 class="h2" style="margin-bottom:8px">${x.cases}</h2>${casesHtml}</section>`])}
@@ -764,8 +776,8 @@ setInterval(() => { if (!document.hidden && navigator.onLine) loadWeather(); }, 
 setInterval(() => { if (!document.hidden && navigator.onLine) loadProgram(); }, 600000); // the card follows the clock; the programme itself rarely changes // the weather changes slowly: every 30 minutes
 setInterval(() => { const e = $('cd'); if (e && st.extra && st.extra.nextEvent) e.textContent = countdown(st.extra.nextEvent.startsAt); }, 30000);
 window.mkFastQuiet = true; // the screen shows its own «last update» line
-if (rosNeeds() && navigator.onLine && !(bdOn() && !bd.list)) rosEarly = rosFetch();
-render(); poll(); mkFast(loadWeather, ['weather']); mkFast(loadProgram, ['dayProgram']);
+// The numbers first, alone; the rest of the screen after them.
+render(); poll().finally(() => { mkFast(loadWeather, ['weather']); mkFast(loadProgram, ['dayProgram']); });
 </script>
 <div id="printArea"></div>
 </body></html>
